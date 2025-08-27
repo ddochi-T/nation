@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>세계 여러 나라 퀴즈</title>
+    <!-- Tailwind CSS CDN 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* 배경색 */
+        }
+        .container {
+            max-width: 900px; /* 최대 너비 설정 */
+        }
+        .flag-image {
+            width: 100%; /* 너비를 부모 요소에 맞춤 */
+            height: auto; /* 높이를 자동으로 조절하여 비율 유지 */
+            max-height: 250px; /* 이미지 최대 높이 */
+            object-fit: contain; /* 이미지 비율 유지하며 컨테이너에 맞춤 */
+        }
+        /* 이미지가 로드되지 않았을 때 표시될 텍스트 스타일 */
+        .flag-fallback-text {
+            font-size: 1.5rem; /* 이모지보다 작지만 잘 보이게 */
+            color: #ef4444; /* 빨간색 텍스트로 오류 강조 */
+            background-color: #fee2e2; /* 연한 빨간색 배경 */
+            border: 1px dashed #f87171;
+            text-align: center;
+            padding: 1rem;
+            height: 250px; /* 이미지와 동일한 높이 */
+            width: 100%;
+            display: flex; /* flex로 설정하여 중앙 정렬 */
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.75rem; /* rounded-xl과 동일하게 */
+        }
+        /* 공통 화면 스타일 (hidden 대신 opacity와 pointer-events 사용) */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start; /* 상단 정렬 */
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            pointer-events: none; /* 클릭 이벤트 비활성화 */
+            visibility: hidden; /* 스크린 숨기기 */
+        }
+        .screen.active {
+            opacity: 1;
+            pointer-events: auto; /* 클릭 이벤트 활성화 */
+            visibility: visible; /* 스크린 보이기 */
+            position: relative; /* 다른 화면과 겹치지 않게 */
+            justify-content: center; /* 활성화 시 중앙 정렬 */
+        }
+
+        .answer-button {
+            transition: all 0.2s ease-in-out;
+        }
+        .answer-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        .difficulty-button:hover, .continent-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        /* 피드백 메시지 애니메이션 */
+        #feedback.active {
+            animation: fadeInOut 2s forwards;
+        }
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateY(10px); }
+            20% { opacity: 1; transform: translateY(0); }
+            80% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-10px); }
+        }
+        .fact-text {
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        .fact-text.active {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <div class="container bg-white shadow-2xl rounded-2xl p-6 md:p-10 flex flex-col items-center space-y-8 relative overflow-hidden">
+
+        <!-- 최상단 타이틀 -->
+        <div class="w-full flex justify-between items-center mb-4 z-10">
+            <h2 class="text-xl font-bold text-gray-700">6학년 사회 1. 세계의 여러 나라들</h2>
+            <button id="homeButton" class="bg-gray-200 text-gray-700 py-2 px-4 rounded-lg text-sm font-semibold hover:bg-gray-300 transition-colors hidden">
+                메인 화면으로
+            </button>
+        </div>
+
+        <!-- 메인 메뉴 화면 -->
+        <div id="mainMenuScreen" class="screen active">
+            <h1 class="text-5xl md:text-6xl font-extrabold text-blue-700 mb-8 text-center animate-pulse">🌎 세계 여러 나라 퀴즈! 🌍</h1>
+            <button id="flagQuizMenuButton" class="w-3/4 md:w-1/2 bg-gradient-to-r from-purple-500 to-indigo-600 text-white py-5 px-6 rounded-2xl text-2xl font-bold shadow-lg hover:from-purple-600 hover:to-indigo-700 focus:outline-none focus:ring-4 focus:ring-purple-400 transition-transform transform active:scale-95">
+                🚩 국기 퀴즈
+            </button>
+            <!-- 간격 조정을 위해 mt-4 추가 -->
+            <button id="capitalQuizMenuButton" class="w-3/4 md:w-1/2 bg-gradient-to-r from-orange-500 to-red-600 text-white py-5 px-6 rounded-2xl text-2xl font-bold shadow-lg hover:from-orange-600 hover:to-red-700 focus:outline-none focus:ring-4 focus:ring-orange-400 transition-transform transform active:scale-95 mt-4">
+                🏛️ 수도 퀴즈
+            </button>
+        </div>
+
+        <!-- 대륙 선택 화면 (새로운 화면) -->
+        <div id="continentSelectionScreen" class="screen">
+            <h2 id="continentTitle" class="text-4xl font-extrabold text-gray-800 mb-4 text-center">대륙을 선택하세요</h2>
+            <button data-continent="모든 대륙" class="continent-button w-3/4 md:w-1/2 bg-gradient-to-r from-blue-400 to-cyan-500 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-blue-500 hover:to-cyan-600 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-opacity-50 transition-transform transform active:scale-95">
+                🌐 모든 대륙
+            </button>
+            <!-- 간격 조정을 위해 mt-4 추가 -->
+            <button data-continent="아시아" class="continent-button w-3/4 md:w-1/2 bg-gradient-to-r from-rose-400 to-pink-500 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-rose-500 hover:to-pink-600 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-opacity-50 transition-transform transform active:scale-95 mt-4">
+                🌏 아시아
+            </button>
+            <!-- 간격 조정을 위해 mt-4 추가 -->
+            <button data-continent="유럽" class="continent-button w-3/4 md:w-1/2 bg-gradient-to-r from-sky-400 to-indigo-500 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-sky-500 hover:to-indigo-600 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:ring-opacity-50 transition-transform transform active:scale-95 mt-4">
+                🌍 유럽
+            </button>
+            <!-- 간격 조정을 위해 mt-4 추가 -->
+            <button data-continent="아메리카" class="continent-button w-3/4 md:w-1/2 bg-gradient-to-r from-lime-400 to-green-500 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-lime-500 hover:to-green-600 focus:outline-none focus:ring-2 focus:ring-lime-400 focus:ring-opacity-50 transition-transform transform active:scale-95 mt-4">
+                🌎 아메리카
+            </button>
+            <!-- 간격 조정을 위해 mt-4 추가 -->
+            <button data-continent="아프리카" class="continent-button w-3/4 md:w-1/2 bg-gradient-to-r from-yellow-400 to-amber-500 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-yellow-500 hover:to-amber-600 focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:ring-opacity-50 transition-transform transform active:scale-95 mt-4">
+                🌍 아프리카
+            </button>
+            <!-- 간격 조정을 위해 mt-4 추가 -->
+            <button data-continent="오세아니아" class="continent-button w-3/4 md:w-1/2 bg-gradient-to-r from-purple-400 to-fuchsia-500 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-purple-500 hover:to-fuchsia-600 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:ring-opacity-50 transition-transform transform active:scale-95 mt-4">
+                🌏 오세아니아
+            </button>
+        </div>
+
+
+        <!-- 난이도 선택 화면 -->
+        <div id="difficultySelectionScreen" class="screen">
+            <h2 id="difficultyTitle" class="text-4xl font-extrabold text-gray-800 mb-4 text-center">난이도를 선택하세요</h2>
+            <button data-difficulty="하" class="difficulty-button w-3/4 md:w-1/2 bg-gradient-to-r from-green-400 to-emerald-500 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-green-500 hover:to-emerald-600 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-opacity-50 transition-transform transform active:scale-95">
+                🟢 하 (쉬움)
+            </button>
+            <!-- 간격 조정을 위해 mt-4 추가 -->
+            <button data-difficulty="중" class="difficulty-button w-3/4 md:w-1/2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-yellow-500 hover:to-orange-600 focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:ring-opacity-50 transition-transform transform active:scale-95 mt-4">
+                🟡 중 (보통)
+            </button>
+            <!-- 간격 조정을 위해 mt-4 추가 -->
+            <button data-difficulty="상" class="difficulty-button w-3/4 md:w-1/2 bg-gradient-to-r from-red-500 to-pink-600 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-red-600 hover:to-pink-700 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-opacity-50 transition-transform transform active:scale-95 mt-4">
+                🔴 상 (어려움)
+            </button>
+        </div>
+
+        <!-- 퀴즈 게임 화면 -->
+        <div id="quizGameScreen" class="screen">
+            <h2 id="quizQuestion" class="text-3xl font-bold text-gray-800 mb-4 text-center"></h2>
+
+            <!-- 국기 표시 영역 (이미지 또는 대체 텍스트) -->
+            <div id="flagDisplayArea" class="w-full md:w-3/4 lg:w-2/3 xl:w-1/2 bg-gray-100 rounded-xl overflow-hidden shadow-inner p-4 flex items-center justify-center relative hidden">
+                <img id="flagImage" src="" alt="나라 국기" class="flag-image rounded-lg border border-gray-300">
+                <div id="flagFallbackText" class="flag-fallback-text absolute inset-0 hidden">
+                    <!-- 이미지가 로드되지 않을 때 여기에 텍스트가 표시됩니다. -->
+                </div>
+            </div>
+
+            <!-- 답변 버튼 영역 -->
+            <div id="answerButtons" class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full md:w-3/4 lg:w-2/3 xl:w-1/2">
+                <!-- JavaScript를 통해 버튼들이 동적으로 추가됩니다. -->
+            </div>
+
+            <!-- 메시지 및 점수 영역 -->
+            <!-- mt-8 클래스를 추가하여 답변 버튼과의 간격 조정 -->
+            <div class="w-full md:w-3/4 lg:w-2/3 xl:w-1/2 text-center space-y-4 mt-8">
+                <p id="feedback" class="text-xl font-semibold text-gray-700 transition-opacity duration-300"></p>
+                <p id="funFactDisplay" class="fact-text text-sm text-gray-500 mt-2"></p>
+                <p class="text-lg text-gray-600">점수: <span id="scoreSummaryDisplay" class="font-bold text-blue-600">0 / 10</span></p>
+                <button id="nextQuestionButton" class="bg-gradient-to-r from-green-500 to-emerald-600 text-white py-3 px-6 rounded-xl text-lg font-bold shadow-md hover:from-green-600 hover:to-emerald-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 transition-transform transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                    다음 문제
+                </button>
+            </div>
+        </div>
+
+        <!-- 퀴즈 결과 화면 -->
+        <div id="resultScreen" class="screen">
+            <h2 class="text-4xl font-extrabold text-blue-700 mb-4 text-center">🎉 퀴즈 결과! 🎉</h2>
+            <p class="text-2xl font-semibold text-gray-800">당신의 점수는 <span id="finalScoreDisplay" class="font-bold text-emerald-600">0</span> / <span class="font-bold text-gray-600">10</span> 입니다!</p>
+            <p id="complimentMessage" class="text-xl text-gray-700 text-center"></p>
+            <button id="restartQuizButton" class="w-3/4 md:w-1/2 bg-gradient-to-r from-green-500 to-emerald-600 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:from-green-600 hover:to-emerald-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50 transition-transform transform active:scale-95">
+                다시 시작
+            </button>
+            <button id="backToMenuButton" class="w-3/4 md:w-1/2 bg-gray-400 text-white py-4 px-6 rounded-2xl text-xl font-bold shadow-md hover:bg-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-opacity-50 transition-transform transform active:scale-95 mt-4">
+                메인 화면으로
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 퀴즈의 최대 문제 수
+        const MAX_QUESTIONS = 10;
+
+        // 전 세계 국가 데이터 (약 170개 국가)
+        // 난이도: '하' (쉬움 - 주요국), '중' (보통 - 알려진 국가), '상' (어려움 - 소수 국가)
+        // continent: '모든 대륙', '아시아', '유럽', '아메리카', '아프리카', '오세아니아'
+        // funFact: 해당 국가에 대한 흥미로운 사실 (선택 사항)
+        const countriesData = [
+            // 난이도 '하' (쉬움) - 총 40개
+            { name: "대한민국", capital: "서울", flagCode: "kr", difficulty: "하", continent: "아시아", funFact: "대한민국의 수도 서울은 세계적인 기술 도시입니다." },
+            { name: "미국", capital: "워싱턴 D.C.", flagCode: "us", difficulty: "하", continent: "아메리카", funFact: "미국은 50개의 주와 하나의 연방 직할구로 이루어져 있습니다." },
+            { name: "일본", capital: "도쿄", flagCode: "jp", difficulty: "하", continent: "아시아", funFact: "일본은 홋카이도, 혼슈, 시코쿠, 규슈 4개의 큰 섬으로 이루어져 있습니다." },
+            { name: "중국", capital: "베이징", flagCode: "cn", difficulty: "하", continent: "아시아", funFact: "중국은 세계에서 가장 많은 인구를 가진 나라입니다." },
+            { name: "프랑스", capital: "파리", flagCode: "fr", difficulty: "하", continent: "유럽", funFact: "프랑스 파리의 에펠탑은 세계적으로 유명한 건축물입니다." },
+            { name: "독일", capital: "베를린", flagCode: "de", difficulty: "하", continent: "유럽", funFact: "독일은 자동차 산업과 맥주로 유명합니다." },
+            { name: "영국", capital: "런던", flagCode: "gb", difficulty: "하", continent: "유럽", funFact: "영국의 런던은 템스강을 따라 발전했습니다." },
+            { name: "캐나다", capital: "오타와", flagCode: "ca", difficulty: "하", continent: "아메리카", funFact: "캐나다는 세계에서 두 번째로 큰 면적을 가진 나라입니다." },
+            { name: "이탈리아", capital: "로마", flagCode: "it", difficulty: "하", continent: "유럽", funFact: "이탈리아의 수도 로마에는 콜로세움이 있습니다." },
+            { name: "스페인", capital: "마드리드", flagCode: "es", difficulty: "하", continent: "유럽", funFact: "스페인은 정열적인 플라멩코 춤으로 유명합니다." },
+            { name: "브라질", capital: "브라질리아", flagCode: "br", difficulty: "하", continent: "아메리카", funFact: "브라질은 축구와 삼바의 나라입니다." },
+            { name: "호주", capital: "캔버라", flagCode: "au", difficulty: "하", continent: "오세아니아", funFact: "호주는 코알라와 캥거루의 고향입니다." },
+            { name: "인도", capital: "뉴델리", flagCode: "in", difficulty: "하", continent: "아시아", funFact: "인도의 타지마할은 세계 7대 불가사의 중 하나입니다." },
+            { name: "러시아", capital: "모스크바", flagCode: "ru", difficulty: "하", continent: "유럽", funFact: "러시아는 세계에서 가장 넓은 면적을 가진 나라입니다." },
+            { name: "멕시코", capital: "멕시코시티", flagCode: "mx", difficulty: "하", continent: "아메리카", funFact: "멕시코는 타코와 마야 문명으로 알려져 있습니다." },
+            { name: "남아프리카 공화국", capital: "프리토리아", flagCode: "za", difficulty: "하", continent: "아프리카", funFact: "남아프리카 공화국은 여러 수도를 가진 독특한 나라입니다." },
+            { name: "스웨덴", capital: "스톡홀름", flagCode: "se", difficulty: "하", continent: "유럽", funFact: "스웨덴은 노벨상의 고향입니다." },
+            { name: "스위스", capital: "베른", flagCode: "ch", difficulty: "하", continent: "유럽", funFact: "스위스는 아름다운 알프스 산맥과 시계로 유명합니다." },
+            { name: "태국", capital: "방콕", flagCode: "th", difficulty: "하", continent: "아시아", funFact: "태국은 '미소의 나라'라고 불립니다." },
+            { name: "이집트", capital: "카이로", flagCode: "eg", difficulty: "하", continent: "아프리카", funFact: "이집트에는 고대 피라미드가 있습니다." },
+            { name: "아르헨티나", capital: "부에노스아이레스", flagCode: "ar", difficulty: "하", continent: "아메리카", funFact: "아르헨티나는 탱고의 발상지입니다." },
+            { name: "튀르키예", capital: "앙카라", flagCode: "tr", difficulty: "하", continent: "아시아", funFact: "튀르키예는 유럽과 아시아를 잇는 다리 역할을 합니다." },
+            { name: "인도네시아", capital: "자카르타", flagCode: "id", difficulty: "하", continent: "아시아", funFact: "인도네시아는 수많은 섬으로 이루어진 나라입니다." },
+            { name: "나이지리아", capital: "아부자", flagCode: "ng", difficulty: "하", continent: "아프리카", funFact: "나이지리아는 아프리카에서 가장 인구가 많은 나라입니다." },
+            { name: "필리핀", capital: "마닐라", flagCode: "ph", difficulty: "하", continent: "아시아", funFact: "필리핀은 7,000개 이상의 섬으로 이루어져 있습니다." },
+            { name: "사우디아라비아", capital: "리야드", flagCode: "sa", difficulty: "하", continent: "아시아", funFact: "사우디아라비아는 세계에서 가장 큰 석유 생산국 중 하나입니다." },
+            { name: "베네수엘라", capital: "카라카스", flagCode: "ve", difficulty: "하", continent: "아메리카", funFact: "베네수엘라에는 세계에서 가장 높은 폭포인 앙헬 폭포가 있습니다." },
+            { name: "콜롬비아", capital: "보고타", flagCode: "co", difficulty: "하", continent: "아메리카", funFact: "콜롬비아는 커피와 에메랄드로 유명합니다." },
+            { name: "이란", capital: "테헤란", flagCode: "ir", difficulty: "하", continent: "아시아", funFact: "이란은 고대 페르시아 문명의 발상지입니다." },
+            { name: "페루", capital: "리마", flagCode: "pe", difficulty: "하", continent: "아메리카", funFact: "페루에는 잉카 문명의 마추픽추 유적이 있습니다." },
+            { name: "베트남", capital: "하노이", flagCode: "vn", difficulty: "하", continent: "아시아", funFact: "베트남은 쌀국수(포)로 유명합니다." },
+            { name: "말레이시아", capital: "쿠알라룸푸르", flagCode: "my", difficulty: "하", continent: "아시아", funFact: "말레이시아의 수도 쿠알라룸푸르에는 페트로나스 트윈 타워가 있습니다." },
+            { name: "파키스탄", capital: "이슬라마바드", flagCode: "pk", difficulty: "하", continent: "아시아", funFact: "파키스탄은 인더스 강 문명의 중심지였습니다." },
+            { name: "방글라데시", capital: "다카", flagCode: "bd", difficulty: "하", continent: "아시아", funFact: "방글라데시는 벵골어로 '벵골의 나라'라는 뜻입니다." },
+            { name: "에티오피아", capital: "아디스아바바", flagCode: "et", difficulty: "하", continent: "아프리카", funFact: "에티오피아는 아프리카에서 가장 오래된 독립 국가 중 하나입니다." },
+            { name: "DR 콩고", capital: "킨샤사", flagCode: "cd", difficulty: "하", continent: "아프리카", funFact: "DR 콩고는 아프리카에서 두 번째로 큰 나라입니다." },
+            { name: "탄자니아", capital: "도도마", flagCode: "tz", difficulty: "하", continent: "아프리카", funFact: "탄자니아에는 킬리만자로 산이 있습니다." },
+            { name: "미얀마", capital: "네피도", flagCode: "mm", difficulty: "하", continent: "아시아", funFact: "미얀마는 황금빛 사원들로 유명합니다." },
+            { name: "우간다", capital: "캄팔라", flagCode: "ug", difficulty: "하", continent: "아프리카", funFact: "우간다는 '아프리카의 진주'라고 불립니다." },
+            { name: "가나", capital: "아크라", flagCode: "gh", difficulty: "하", continent: "아프리카", funFact: "가나는 아프리카에서 초콜릿 생산량이 높은 나라입니다." },
+
+
+            // 난이도 '중' (보통) - 총 60개
+            { name: "네덜란드", capital: "암스테르담", flagCode: "nl", difficulty: "중", continent: "유럽", funFact: "네덜란드는 풍차와 튤립으로 유명합니다." },
+            { name: "벨기에", capital: "브뤼셀", flagCode: "be", difficulty: "중", continent: "유럽" },
+            { name: "오스트리아", capital: "빈", flagCode: "at", difficulty: "중", continent: "유럽", funFact: "오스트리아는 클래식 음악의 발상지 중 하나입니다." },
+            { name: "포르투갈", capital: "리스본", flagCode: "pt", difficulty: "중", continent: "유럽" },
+            { name: "그리스", capital: "아테네", flagCode: "gr", difficulty: "중", continent: "유럽", funFact: "그리스는 서양 문명의 요람으로 불립니다." },
+            { name: "칠레", capital: "산티아고", flagCode: "cl", difficulty: "중", continent: "아메리카" },
+            { name: "뉴질랜드", capital: "웰링턴", flagCode: "nz", difficulty: "중", continent: "오세아니아", funFact: "뉴질랜드는 '반지의 제왕' 촬영지로 유명합니다." },
+            { name: "폴란드", capital: "바르샤바", flagCode: "pl", difficulty: "중", continent: "유럽" },
+            { name: "체코", capital: "프라하", flagCode: "cz", difficulty: "중", continent: "유럽" },
+            { name: "헝가리", capital: "부다페스트", flagCode: "hu", difficulty: "중", continent: "유럽" },
+            { name: "우크라이나", capital: "키이우", flagCode: "ua", difficulty: "중", continent: "유럽" },
+            { name: "노르웨이", capital: "오슬로", flagCode: "no", difficulty: "중", continent: "유럽" },
+            { name: "핀란드", capital: "헬싱키", flagCode: "fi", difficulty: "중", continent: "유럽" },
+            { name: "덴마크", capital: "코펜하겐", flagCode: "dk", difficulty: "중", continent: "유럽" },
+            { name: "아일랜드", capital: "더블린", flagCode: "ie", difficulty: "중", continent: "유럽" },
+            { name: "쿠바", capital: "아바나", flagCode: "cu", difficulty: "중", continent: "아메리카" },
+            { name: "모로코", capital: "라바트", flagCode: "ma", difficulty: "중", continent: "아프리카" },
+            { name: "알제리", capital: "알제", flagCode: "dz", difficulty: "중", continent: "아프리카" },
+            { name: "에콰도르", capital: "키토", flagCode: "ec", difficulty: "중", continent: "아메리카" },
+            { name: "볼리비아", capital: "라파스", flagCode: "bo", difficulty: "중", continent: "아메리카" },
+            { name: "파라과이", capital: "아순시온", flagCode: "py", difficulty: "중", continent: "아메리카" },
+            { name: "우루과이", capital: "몬테비데오", flagCode: "uy", difficulty: "중", continent: "아메리카" },
+            { name: "이스라엘", capital: "예루살렘", flagCode: "il", difficulty: "중", continent: "아시아" },
+            { name: "아랍에미리트", capital: "아부다비", flagCode: "ae", difficulty: "중", continent: "아시아" },
+            { name: "싱가포르", capital: "싱가포르", flagCode: "sg", difficulty: "중", continent: "아시아" },
+            { name: "파나마", capital: "파나마시티", flagCode: "pa", difficulty: "중", continent: "아메리카" },
+            { name: "벨라루스", capital: "민스크", flagCode: "by", difficulty: "중", continent: "유럽" },
+            { name: "루마니아", capital: "부쿠레슈티", flagCode: "ro", difficulty: "중", continent: "유럽" },
+            { name: "불가리아", "capital": "소피아", flagCode: "bg", difficulty: "중", continent: "유럽" },
+            { name: "세르비아", capital: "베오그라드", flagCode: "rs", difficulty: "중", continent: "유럽" },
+            { name: "크로아티아", capital: "자그레브", flagCode: "hr", difficulty: "중", continent: "유럽" },
+            { name: "슬로바키아", capital: "브라티슬라바", flagCode: "sk", difficulty: "중", continent: "유럽" },
+            { name: "슬로베니아", capital: "류블랴나", flagCode: "si", difficulty: "중", continent: "유럽" },
+            { name: "에스토니아", capital: "탈린", flagCode: "ee", difficulty: "중", continent: "유럽" },
+            { name: "라트비아", capital: "리가", flagCode: "lv", difficulty: "중", continent: "유럽" },
+            { name: "리투아니아", capital: "빌뉴스", flagCode: "lt", difficulty: "중", continent: "유럽" },
+            { name: "조지아", capital: "트빌리시", flagCode: "ge", difficulty: "중", continent: "아시아" },
+            { name: "아제르바이잔", capital: "바쿠", flagCode: "az", difficulty: "중", continent: "아시아" },
+            { name: "아르메니아", capital: "예레반", flagCode: "am", difficulty: "중", continent: "아시아" },
+            { name: "카자흐스탄", capital: "아스타나", flagCode: "kz", difficulty: "중", continent: "아시아" },
+            { name: "우즈베키스탄", capital: "타슈켄트", flagCode: "uz", difficulty: "중", continent: "아시아" },
+            { name: "투르크메니스탄", capital: "아시가바트", flagCode: "tm", difficulty: "중", continent: "아시아" },
+            { name: "타지키스탄", capital: "두샨베", flagCode: "tj", difficulty: "중", continent: "아시아" },
+            { name: "키르기스스탄", capital: "비슈케크", flagCode: "kg", difficulty: "중", continent: "아시아" },
+            { name: "몽골", capital: "울란바토르", flagCode: "mn", difficulty: "중", continent: "아시아" },
+            { name: "라오스", capital: "비엔티안", flagCode: "la", difficulty: "중", continent: "아시아" },
+            { name: "캄보디아", capital: "프놈펜", flagCode: "kh", difficulty: "중", continent: "아시아" },
+            { name: "네팔", capital: "카트만두", flagCode: "np", difficulty: "중", continent: "아시아" },
+            { name: "스리랑카", capital: "스리자야와르데네푸라코테", flagCode: "lk", difficulty: "중", continent: "아시아" },
+            { name: "아프가니스탄", capital: "카불", flagCode: "af", difficulty: "중", continent: "아시아" },
+            { name: "이라크", capital: "바그다드", flagCode: "iq", difficulty: "중", continent: "아시아" },
+            { name: "시리아", capital: "다마스쿠스", flagCode: "sy", difficulty: "중", continent: "아시아" },
+            { name: "요르단", capital: "암만", flagCode: "jo", difficulty: "중", continent: "아시아" },
+            { name: "쿠웨이트", capital: "쿠웨이트 시티", flagCode: "kw", difficulty: "중", continent: "아시아" },
+            { name: "오만", capital: "무스카트", flagCode: "om", difficulty: "중", continent: "아시아" },
+            { name: "카타르", capital: "도하", flagCode: "qa", difficulty: "중", continent: "아시아" },
+            { name: "바레인", capital: "마나마", flagCode: "bh", difficulty: "중", continent: "아시아" },
+            { name: "레바논", capital: "베이루트", flagCode: "lb", difficulty: "중", continent: "아시아" },
+            { name: "예멘", capital: "사나", flagCode: "ye", difficulty: "중", continent: "아시아" },
+
+            // 난이도 '상' (어려움) - 총 70개
+            { name: "세인트 키츠 네비스", capital: "바스테르", flagCode: "kn", difficulty: "상", continent: "아메리카", funFact: "카리브해의 작은 섬나라이며, 서반구에서 가장 작은 독립국입니다." },
+            { name: "앤티가 바부다", capital: "세인트존스", flagCode: "ag", difficulty: "상", continent: "아메리카" },
+            { name: "레소토", capital: "마세루", flagCode: "ls", difficulty: "상", continent: "아프리카", funFact: "남아프리카 공화국 안에 위치한 내륙국입니다." },
+            { name: "키리바시", capital: "타라와", flagCode: "ki", difficulty: "상", continent: "오세아니아" },
+            { name: "투발루", capital: "푸나푸티", flagCode: "tv", difficulty: "상", continent: "오세아니아", funFact: "지구 온난화로 해수면 상승에 가장 취약한 나라 중 하나입니다." },
+            { name: "바누아투", capital: "포트빌라", flagCode: "vu", difficulty: "상", continent: "오세아니아" },
+            { name: "산마리노", capital: "산마리노", flagCode: "sm", difficulty: "상", continent: "유럽", funFact: "이탈리아 내에 위치한 세계에서 가장 오래된 공화국 중 하나입니다." },
+            { name: "팔라우", capital: "응게룰무드", flagCode: "pw", difficulty: "상", continent: "오세아니아" },
+            { name: "도미니카 연방", capital: "로조", flagCode: "dm", difficulty: "상", continent: "아메리카" },
+            { name: "상투메 프린시페", capital: "상투메", flagCode: "st", difficulty: "상", continent: "아프리카" },
+            { name: "코모로", capital: "모로니", flagCode: "km", difficulty: "상", continent: "아프리카" },
+            { name: "지부티", capital: "지부티", flagCode: "dj", difficulty: "상", continent: "아프리카" },
+            { name: "사모아", capital: "아피아", flagCode: "ws", difficulty: "상", continent: "오세아니아" },
+            { name: "미크로네시아 연방", capital: "팔리키르", flagCode: "fm", difficulty: "상", continent: "오세아니아" },
+            { name: "마셜 제도", capital: "마주로", flagCode: "mh", difficulty: "상", continent: "오세아니아" },
+            { name: "나우루", capital: "야렌", flagCode: "nr", difficulty: "상", continent: "오세아니아", funFact: "세계에서 가장 작은 섬나라 중 하나이며, 인광석으로 유명했습니다." },
+            { name: "리히텐슈타인", capital: "파두츠", flagCode: "li", difficulty: "상", continent: "유럽" },
+            { name: "안도라", capital: "안도라라벨랴", flagCode: "ad", difficulty: "상", continent: "유럽" },
+            { name: "바베이도스", capital: "브리지타운", flagCode: "bb", difficulty: "상", continent: "아메리카" },
+            { name: "세이셸", capital: "빅토리아", flagCode: "sc", difficulty: "상", continent: "아프리카" },
+            { name: "동티모르", capital: "딜리", flagCode: "tl", difficulty: "상", continent: "아시아" },
+            { name: "부탄", capital: "팀푸", flagCode: "bt", difficulty: "상", continent: "아시아", funFact: "국민총행복지수를 중요하게 여기는 나라입니다." },
+            { name: "에스와티니", capital: "음바바네", flagCode: "sz", difficulty: "상", continent: "아프리카" },
+            { name: "보츠와나", capital: "가보로네", flagCode: "bw", difficulty: "상", continent: "아프리카" },
+            { name: "나미비아", capital: "빈트후크", flagCode: "na", difficulty: "상", continent: "아프리카" },
+            { name: "부르키나파소", capital: "와가두구", flagCode: "bf", difficulty: "상", continent: "아프리카" },
+            { name: "코트디부아르", capital: "야무수크로", flagCode: "ci", difficulty: "상", continent: "아프리카" },
+            { name: "가봉", capital: "리브르빌", flagCode: "ga", difficulty: "상", continent: "아프리카" }, // Corrected flagCode to 'ga'
+            { name: "시에라리온", capital: "프리타운", flagCode: "sl", difficulty: "상", continent: "아프리카" },
+            { name: "에리트레아", capital: "아스마라", flagCode: "er", difficulty: "상", continent: "아프리카" },
+            { name: "몰타", capital: "발레타", flagCode: "mt", difficulty: "상", continent: "유럽" },
+            { name: "키프로스", capital: "니코시아", flagCode: "cy", difficulty: "상", continent: "유럽" },
+            { name: "룩셈부르크", capital: "룩셈부르크", flagCode: "lu", difficulty: "상", continent: "유럽" },
+            { name: "피지", capital: "수바", flagCode: "fj", difficulty: "상", continent: "오세아니아" },
+            { name: "파푸아뉴기니", capital: "포트모르즈비", flagCode: "pg", difficulty: "상", continent: "오세아니아" },
+            { name: "기니비사우", capital: "비사우", flagCode: "gw", difficulty: "상", continent: "아프리카" },
+            { name: "토고", capital: "로메", flagCode: "tg", difficulty: "상", continent: "아프리카" },
+            { name: "베냉", capital: "포르토노보", flagCode: "bj", difficulty: "상", continent: "아프리카" },
+            { name: "라이베리아", capital: "몬로비아", flagCode: "lr", difficulty: "상", continent: "아프리카" },
+            { name: "중앙아프리카 공화국", capital: "방기", flagCode: "cf", difficulty: "상", continent: "아프리카" },
+            { name: "콩고 공화국", capital: "브라자빌", flagCode: "cg", difficulty: "상", continent: "아프리카" },
+            { name: "부룬디", capital: "기테가", flagCode: "bi", difficulty: "상", continent: "아프리카" },
+            { name: "말라위", capital: "릴롱궤", flagCode: "mw", difficulty: "상", continent: "아프리카" },
+            { name: "잠비아", capital: "루사카", flagCode: "zm", difficulty: "상", continent: "아프리카" },
+            { name: "짐바브웨", capital: "하라레", flagCode: "zw", difficulty: "상", continent: "아프리카" },
+            { name: "솔로몬 제도", capital: "호니아라", flagCode: "sb", difficulty: "상", continent: "오세아니아" },
+            { name: "바하마", capital: "나소", flagCode: "bs", difficulty: "상", continent: "아메리카" },
+            { name: "벨리즈", capital: "벨모판", flagCode: "bz", difficulty: "상", continent: "아메리카" },
+            { name: "아이티", capital: "포르토프랭스", flagCode: "ht", difficulty: "상", continent: "아메리카" },
+            { name: "니카라과", capital: "마나과", flagCode: "ni", difficulty: "상", continent: "아메리카" },
+            { name: "엘살바도르", capital: "산살바도르", flagCode: "sv", difficulty: "상", continent: "아메리카" },
+            { name: "온두라스", capital: "테구시갈파", flagCode: "hn", difficulty: "상", continent: "아메리카" },
+            { name: "과테말라", capital: "과테말라 시티", flagCode: "gt", difficulty: "상", continent: "아메리카" },
+            { name: "가이아나", capital: "조지타운", flagCode: "gy", difficulty: "상", continent: "아메리카" },
+            { name: "수리남", capital: "파라마리보", flagCode: "sr", difficulty: "상", continent: "아메리카" },
+            { name: "감비아", capital: "반줄", flagCode: "gm", difficulty: "상", continent: "아프리카" },
+            { name: "카보베르데", capital: "프라이아", flagCode: "cv", difficulty: "상", continent: "아프리카" },
+            { name: "모리타니", capital: "누악쇼트", flagCode: "mr", difficulty: "상", continent: "아프리카" },
+            { name: "서사하라", capital: "엘아이운", flagCode: "eh", difficulty: "상", continent: "아프리카" },
+            { name: "튀니지", capital: "튀니스", flagCode: "tn", difficulty: "상", continent: "아프리카" }, // Corrected flagCode to 'tn'
+            { name: "소말리아", capital: "모가디슈", flagCode: "so", difficulty: "상", continent: "아프리카" },
+            { name: "세네갈", capital: "다카르", flagCode: "sn", difficulty: "상", continent: "아프리카" },
+            { name: "말리", capital: "바마코", flagCode: "ml", difficulty: "상", continent: "아프리카" },
+            { name: "니제르", capital: "니아메", flagCode: "ne", difficulty: "상", continent: "아프리카" },
+            { name: "차드", capital: "은자메나", flagCode: "td", difficulty: "상", continent: "아프리카" },
+            { name: "적도 기니", capital: "말라보", flagCode: "gq", difficulty: "상", continent: "아프리카" }
+        ];
+
+        // DOM 요소 가져오기
+        const mainMenuScreen = document.getElementById('mainMenuScreen');
+        const continentSelectionScreen = document.getElementById('continentSelectionScreen'); // 대륙 선택 화면 추가
+        const difficultySelectionScreen = document.getElementById('difficultySelectionScreen');
+        const quizGameScreen = document.getElementById('quizGameScreen');
+        const resultScreen = document.getElementById('resultScreen');
+        const homeButton = document.getElementById('homeButton');
+
+        const flagQuizMenuButton = document.getElementById('flagQuizMenuButton');
+        const capitalQuizMenuButton = document.getElementById('capitalQuizMenuButton');
+        const continentButtons = document.querySelectorAll('.continent-button'); // 대륙 버튼들
+        const difficultyTitle = document.getElementById('difficultyTitle');
+        const difficultyButtons = document.querySelectorAll('.difficulty-button');
+
+        const quizQuestion = document.getElementById('quizQuestion');
+        const flagDisplayArea = document.getElementById('flagDisplayArea');
+        const flagImage = document.getElementById('flagImage');
+        const flagFallbackText = document.getElementById('flagFallbackText');
+        const answerButtonsContainer = document.getElementById('answerButtons');
+        const feedback = document.getElementById('feedback');
+        const funFactDisplay = document.getElementById('funFactDisplay'); // funFact 표시 요소
+        const scoreSummaryDisplay = document.getElementById('scoreSummaryDisplay');
+        const nextQuestionButton = document.getElementById('nextQuestionButton');
+
+        const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+        const complimentMessage = document.getElementById('complimentMessage');
+        const restartQuizButton = document.getElementById('restartQuizButton');
+        const backToMenuButton = document.getElementById('backToMenuButton');
+
+        let currentQuizMode = ''; // 'flag' 또는 'capital'
+        let currentContinent = '모든 대륙'; // 선택된 대륙, 기본값 '모든 대륙'
+        let currentDifficulty = ''; // '하', '중', '상'
+        let currentCorrectAnswer = ''; // 현재 문제의 정답
+        let score = 0;
+        let totalQuestions = 0; // 현재까지 출제된 문제 수
+        let availableCountries = []; // 현재 난이도와 모드에 맞는 출제 가능한 국가 목록
+        let _currentFilteredPool = []; // 현재 퀴즈 세션의 필터링된 전체 국가 풀
+
+        /**
+         * 화면을 전환하는 함수 (CSS opacity 및 pointer-events로 부드럽게 전환)
+         * @param {HTMLElement} screenToShow - 보여줄 화면 요소
+         */
+        function showScreen(screenToShow) {
+            // 모든 화면 숨기기 (비활성화)
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+
+            // 지정된 화면 활성화
+            screenToShow.classList.add('active');
+
+            // 홈 버튼 가시성 제어
+            if (screenToShow === mainMenuScreen) {
+                homeButton.classList.add('hidden');
+            } else {
+                homeButton.classList.remove('hidden');
+            }
+        }
+
+        /**
+         * 배열을 무작위로 섞는 함수 (Fisher-Yates 셔플 알고리즘)
+         * @param {Array} array - 섞을 배열
+         * @returns {Array} 섞인 배열
+         */
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        /**
+         * 선택된 대륙, 난이도 및 모드에 따라 퀴즈 데이터를 필터링하고 초기화합니다.
+         * 이 함수는 새로운 퀴즈 세션이 시작될 때만 호출되어야 합니다.
+         */
+        function initializeQuizData() {
+            let filteredByContinent = countriesData;
+            if (currentContinent !== '모든 대륙') {
+                filteredByContinent = countriesData.filter(country => country.continent === currentContinent);
+            }
+
+            // 난이도에 맞는 국가들만 필터링하여 _currentFilteredPool에 저장
+            _currentFilteredPool = filteredByContinent.filter(country => country.difficulty === currentDifficulty);
+
+            // _currentFilteredPool에서 퀴즈에 사용할 국가 목록을 초기화
+            availableCountries = shuffleArray([..._currentFilteredPool]);
+
+            score = 0;
+            totalQuestions = 0; // 초기화 시 출제된 문제 수도 0으로 설정
+            updateScoreDisplay(); // 점수 표시 업데이트
+            feedback.textContent = '';
+            funFactDisplay.textContent = ''; // funFact도 초기화
+            funFactDisplay.classList.remove('active');
+            nextQuestionButton.disabled = true; // 다음 문제 버튼 비활성화
+        }
+
+        /**
+         * 점수와 현재 문제 번호를 업데이트하여 화면에 표시합니다.
+         */
+        function updateScoreDisplay() {
+            scoreSummaryDisplay.textContent = `${score} / ${MAX_QUESTIONS}`;
+        }
+
+        /**
+         * 새로운 퀴즈 문제를 로드하고 화면에 표시합니다.
+         */
+        function loadNewQuestion() {
+            // 현재 퀴즈 세션에서 출제할 문제가 남아있지 않다면,
+            // _currentFilteredPool에서 다시 섞어서 availableCountries를 채웁니다.
+            // 이렇게 하면 10문제 내에서 중복 출제가 발생할 수 있지만,
+            // 퀴즈 진행 중 점수나 총 문제 수가 초기화되지 않습니다.
+            if (availableCountries.length === 0) {
+                if (_currentFilteredPool.length === 0) {
+                    // 선택한 조건에 맞는 국가가 아예 없는 경우
+                    feedback.textContent = '선택한 조건에 맞는 국가가 없습니다. 다른 대륙이나 난이도를 선택해주세요.';
+                    feedback.classList.add('text-red-600', 'active');
+                    nextQuestionButton.disabled = true;
+                    return;
+                }
+                availableCountries = shuffleArray([..._currentFilteredPool]); // _currentFilteredPool에서 다시 채우기
+            }
+
+            totalQuestions++; // 출제된 문제 수 증가
+            updateScoreDisplay(); // 점수 표시 업데이트 (현재 점수/만점)
+
+            // 사용 가능한 국가 중에서 무작위로 하나 선택
+            const randomIndex = Math.floor(Math.random() * availableCountries.length);
+            const selectedCountry = availableCountries[randomIndex];
+            availableCountries.splice(randomIndex, 1); // 선택된 국가를 목록에서 제거
+
+            feedback.textContent = ''; // 이전 피드백 메시지 지우기
+            feedback.classList.remove('active'); // 피드백 애니메이션 초기화
+            funFactDisplay.textContent = ''; // funFact도 지우기
+            funFactDisplay.classList.remove('active'); // funFact 애니메이션 초기화
+            currentCorrectAnswer = ''; // 정답 초기화
+
+            // 퀴즈 모드에 따라 문제 내용 및 이미지/텍스트 표시
+            if (currentQuizMode === 'flag') {
+                flagDisplayArea.classList.remove('hidden'); // 국기 이미지 영역 보이기
+                quizQuestion.textContent = '이 국기는 어느 나라의 국기일까요?';
+                flagImage.style.display = 'block';
+                flagFallbackText.style.display = 'none';
+                flagImage.src = `https://flagcdn.com/w320/${selectedCountry.flagCode.toLowerCase()}.png`;
+                flagImage.alt = `${selectedCountry.name} 국기`;
+                flagImage.dataset.flagName = selectedCountry.name;
+
+                flagImage.onerror = () => {
+                    flagImage.style.display = 'none';
+                    flagFallbackText.textContent = `[국기 로드 실패: ${selectedCountry.name}] (네트워크 확인)`;
+                    flagFallbackText.style.display = 'flex';
+                };
+                flagImage.onload = () => {
+                    flagImage.onerror = null;
+                };
+                currentCorrectAnswer = selectedCountry.name;
+            } else if (currentQuizMode === 'capital') {
+                flagDisplayArea.classList.add('hidden'); // 국기 이미지 영역 숨기기
+                quizQuestion.textContent = `"${selectedCountry.name}" 의 수도는 어디일까요?`;
+                currentCorrectAnswer = selectedCountry.capital;
+            }
+
+            // 답변 버튼 생성
+            generateAnswerOptions(selectedCountry);
+
+            // "다음 문제" 버튼 비활성화
+            nextQuestionButton.disabled = true;
+
+            // 모든 답변 버튼 활성화 및 스타일 초기화
+            Array.from(answerButtonsContainer.children).forEach(button => {
+                button.disabled = false;
+                button.classList.remove('bg-green-200', 'border-green-500', 'bg-red-200', 'border-red-500');
+                button.classList.remove('active:scale-95'); // 재활성화 시 scale 효과 제거
+                button.classList.add('active:scale-95'); // 다시 추가 (Tailwind CSS 기본 동작)
+            });
+        }
+
+        /**
+         * 현재 문제의 정답과 오답 보기 3개를 생성합니다.
+         * @param {Object} selectedCountry - 현재 출제된 국가 객체
+         */
+        function generateAnswerOptions(selectedCountry) {
+            // 현재 대륙과 난이도에 맞는 모든 옵션 가져오기
+            let filteredByContinent = countriesData;
+            if (currentContinent !== '모든 대륙') {
+                filteredByContinent = countriesData.filter(country => country.continent === currentContinent);
+            }
+            const allPossibleOptions = filteredByContinent.filter(country => country.difficulty === currentDifficulty);
+
+            let options = [];
+            let correctOption;
+
+            if (currentQuizMode === 'flag') {
+                correctOption = selectedCountry.name;
+                options = allPossibleOptions
+                    .filter(c => c.name !== correctOption) // 정답 제외
+                    .map(c => c.name);
+            } else { // capital quiz
+                correctOption = selectedCountry.capital;
+                options = allPossibleOptions
+                    .filter(c => c.capital !== correctOption) // 정답 제외
+                    .map(c => c.capital);
+            }
+
+            // 오답 후보가 3개 미만일 경우, 전체 국가 데이터에서 다른 난이도나 대륙의 국가에서 추가로 가져옵니다.
+            let globalOptionsPool = shuffleArray([...countriesData]); // 전체 국가를 섞어서 사용
+            while (options.length < 3) {
+                const randomCountry = globalOptionsPool.find(c => {
+                    const candidateOption = currentQuizMode === 'flag' ? c.name : c.capital;
+                    return candidateOption !== correctOption && !options.includes(candidateOption);
+                });
+                if (randomCountry) {
+                    options.push(currentQuizMode === 'flag' ? randomCountry.name : randomCountry.capital);
+                    globalOptionsPool = globalOptionsPool.filter(c => c !== randomCountry); // 사용한 국가 제거
+                } else {
+                    break; // 더 이상 추가할 오답이 없으면 중단
+                }
+            }
+
+
+            shuffleArray(options); // 오답 후보들을 섞음
+            const incorrectOptions = options.slice(0, 3); // 3개의 오답 선택
+
+            const allAnswerOptions = shuffleArray([correctOption, ...incorrectOptions]);
+            answerButtonsContainer.innerHTML = ''; // 기존 버튼 지우기
+
+            allAnswerOptions.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.classList.add(
+                    'answer-button',
+                    'bg-white', 'text-gray-800', 'py-3', 'px-4', 'rounded-xl', 'text-lg',
+                    'font-medium', 'shadow-md', 'hover:bg-blue-100', 'focus:outline-none',
+                    'focus:ring-2', 'focus:ring-blue-500', 'focus:ring-opacity-50',
+                    'transition-colors', 'duration-200', 'ease-in-out',
+                    'active:scale-95' // 클릭 시 스케일 효과
+                );
+                button.addEventListener('click', () => checkAnswer(option, selectedCountry)); // selectedCountry 전달
+                answerButtonsContainer.appendChild(button);
+            });
+        }
+
+
+        /**
+         * 사용자의 답변이 정답인지 확인하고 결과를 표시합니다.
+         * @param {string} selectedOption - 사용자가 선택한 답변
+         * @param {object} currentQuestionCountry - 현재 출제된 국가 객체 (funFact를 위해 전달)
+         */
+        function checkAnswer(selectedOption, currentQuestionCountry) {
+            // 모든 답변 버튼 비활성화
+            Array.from(answerButtonsContainer.children).forEach(button => {
+                button.disabled = true;
+                // 정답과 오답 버튼 시각적 피드백
+                if (button.textContent === currentCorrectAnswer) {
+                    button.classList.add('bg-green-200', 'border-green-500'); // 정답
+                } else if (button.textContent === selectedOption) {
+                    button.classList.add('bg-red-200', 'border-red-500'); // 사용자가 선택한 오답
+                }
+            });
+
+            if (selectedOption === currentCorrectAnswer) {
+                score++;
+                feedback.textContent = '🎉 정답입니다!';
+                feedback.classList.remove('text-red-600');
+                feedback.classList.add('text-green-600', 'active'); // 애니메이션 활성화
+            } else {
+                feedback.textContent = `❌ 틀렸습니다! 정답은 "${currentCorrectAnswer}" 입니다.`;
+                feedback.classList.remove('text-green-600');
+                feedback.classList.add('text-red-600', 'active'); // 애니메이션 활성화
+            }
+            updateScoreDisplay(); // 점수 표시 업데이트
+
+            // 흥미로운 사실 표시
+            if (currentQuestionCountry.funFact) {
+                funFactDisplay.textContent = `💡 흥미로운 사실: ${currentQuestionCountry.funFact}`;
+                funFactDisplay.classList.add('active'); // funFact 애니메이션 활성화
+            } else {
+                funFactDisplay.textContent = '';
+                funFactDisplay.classList.remove('active');
+            }
+
+
+            // 10문제 모두 풀었으면 결과 화면 표시
+            if (totalQuestions === MAX_QUESTIONS) {
+                nextQuestionButton.disabled = true; // 마지막 문제 후 다음 문제 버튼 비활성화
+                setTimeout(() => displayResults(), 2000); // 2초 후 결과 화면으로 이동
+            } else {
+                // 아직 10문제가 아니면 "다음 문제" 버튼 활성화
+                nextQuestionButton.disabled = false;
+            }
+        }
+
+        /**
+         * 퀴즈 결과를 표시하고 칭찬 메시지를 보여주는 함수
+         */
+        function displayResults() {
+            showScreen(resultScreen);
+            finalScoreDisplay.textContent = score;
+
+            let message = "";
+            if (score === MAX_QUESTIONS) {
+                message = "💯 와우! 모든 문제를 맞혔어요! 당신은 정말 세계 지리 박사네요! 🏆";
+            } else if (score >= MAX_QUESTIONS * 0.7) {
+                message = "👍 아주 잘했어요! 정말 많은 것을 알고 있네요! ✨";
+            } else if (score >= MAX_QUESTIONS * 0.4) {
+                message = "👏 괜찮아요! 조금 더 노력하면 더 높은 점수를 받을 수 있을 거예요! 🚀";
+            } else {
+                message = "😊 아쉽지만 괜찮아요! 다음에 더 열심히 해봐요! 💪";
+            }
+            complimentMessage.textContent = message;
+        }
+
+        // --- 이벤트 리스너 ---
+
+        // 메인 화면에서 국기 퀴즈 선택
+        flagQuizMenuButton.addEventListener('click', () => {
+            currentQuizMode = 'flag';
+            continentTitle.textContent = '🚩 국기 퀴즈 대륙 선택'; // 대륙 선택 화면 타이틀
+            showScreen(continentSelectionScreen);
+        });
+
+        // 메인 화면에서 수도 퀴즈 선택
+        capitalQuizMenuButton.addEventListener('click', () => {
+            currentQuizMode = 'capital';
+            continentTitle.textContent = '🏛️ 수도 퀴즈 대륙 선택'; // 대륙 선택 화면 타이틀
+            showScreen(continentSelectionScreen);
+        });
+
+        // 대륙 선택 버튼 클릭
+        continentButtons.forEach(button => {
+            button.addEventListener('click', (event) => {
+                currentContinent = event.target.dataset.continent;
+                difficultyTitle.textContent = `${currentQuizMode === 'flag' ? '🚩 국기' : '🏛️ 수도'} 퀴즈 난이도 선택 (${currentContinent})`; // 난이도 화면 타이틀
+                showScreen(difficultySelectionScreen);
+            });
+        });
+
+        // 난이도 버튼 클릭
+        difficultyButtons.forEach(button => {
+            button.addEventListener('click', (event) => {
+                currentDifficulty = event.target.dataset.difficulty;
+                initializeQuizData(); // 새로운 퀴즈 시작 시에만 호출
+                showScreen(quizGameScreen);
+                loadNewQuestion();
+            });
+        });
+
+        // 다음 문제 버튼 클릭
+        nextQuestionButton.addEventListener('click', loadNewQuestion);
+
+        // 결과 화면에서 "다시 시작" 버튼 클릭
+        restartQuizButton.addEventListener('click', () => {
+            initializeQuizData(); // 현재 모드, 대륙, 난이도로 데이터 초기화
+            showScreen(quizGameScreen);
+            loadNewQuestion();
+        });
+
+        // 결과 화면에서 "메인 화면으로" 버튼 클릭
+        backToMenuButton.addEventListener('click', () => {
+            showScreen(mainMenuScreen);
+            // 모든 퀴즈 관련 상태 초기화
+            currentQuizMode = '';
+            currentContinent = '모든 대륙';
+            currentDifficulty = '';
+            currentCorrectAnswer = '';
+            score = 0;
+            totalQuestions = 0;
+            availableCountries = [];
+            _currentFilteredPool = []; // 초기화 시 풀도 비워줌
+        });
+
+        // 홈 버튼 클릭 (어떤 화면에서든 메인 화면으로 돌아갈 수 있도록)
+        homeButton.addEventListener('click', () => {
+            showScreen(mainMenuScreen);
+            // 모든 퀴즈 관련 상태 초기화
+            currentQuizMode = '';
+            currentContinent = '모든 대륙';
+            currentDifficulty = '';
+            currentCorrectAnswer = '';
+            score = 0;
+            totalQuestions = 0;
+            availableCountries = [];
+            _currentFilteredPool = []; // 초기화 시 풀도 비워줌
+        });
+
+        // 페이지 로드 시 메인 화면 보이기
+        window.onload = () => {
+            showScreen(mainMenuScreen);
+        };
+    </script>
+</body>
+</html>
